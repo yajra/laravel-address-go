@@ -4,14 +4,13 @@ A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-add
 
 ## Installation
 
-For local development, clone this repository beside your application. From the application directory run
+From an application using Laravel for Go v0.3.0, run
 
 ```sh
-go mod edit -replace go.yajrabox.com/address=../laravel-address-go
-go get go.yajrabox.com/address@v0.0.0
+go get go.yajrabox.com/address@latest
 ```
 
-Add the import and package to the existing registration in `bootstrap/app.go`. Keep the application's database driver, middleware and other packages.
+Add the import and package to the existing registration in `bootstrap/app.go`. Keep your existing driver, packages and middleware.
 
 ```go
 import "go.yajrabox.com/address"
@@ -19,6 +18,8 @@ import "go.yajrabox.com/address"
 // Inside laravel.Options
 Packages: []laravel.Package{address.New()},
 ```
+
+The defaults match the PHP package's `web` and `auth` middleware. Use the application's existing `auth.Session[models.User]{}` in the web group. It supplies the authenticated user for `auth.Authenticate{}`. For public lookups, explicitly set `cfg.Middleware = nil` as shown below.
 
 Run the registered migrations, then seed empty tables once.
 
@@ -30,6 +31,80 @@ laravel db:seed address:psgc
 The seeder uses the **Philippine Statistics Authority (PSA)** [Philippine Standard Geographic Code](https://psa.gov.ph/classification/psgc/) publication for Q1 2026. See [the snapshot notes](data/README.md) for provenance and regeneration. A duplicate code fails the import and rolls back the new rows. Existing data is never truncated.
 
 If your app shares the PHP package's migrated database, set `ADDRESS_MIGRATIONS=false` and skip seeding populated tables. Use `ADDRESS_PUBLICATION_PATH` to read a compatible XLSX workbook at seed time. `ADDRESS_PUBLICATION_SHEET` is one-based and defaults to 4, counting hidden sheets.
+
+## Lookups
+
+Pass the request or job context to the service. Use strings for the identifiers so that leading zeros survive. This handler returns the barangays of Adams in Ilocos Norte.
+
+```go
+import (
+    "go.laravel.com/web"
+    "go.yajrabox.com/address"
+)
+
+func Adams(r *web.Request) *web.Response {
+    rows, err := address.From(r).BarangaysByCity(r, "0102801")
+    if err != nil {
+        return web.Fail(err)
+    }
+    return web.JSON(rows)
+}
+```
+
+```json
+[{"id":2894,"code":"0102801001","name":"Adams","region_id":"01","province_id":"01028","city_id":"0102801","correspondence_code":"012801001"}]
+```
+
+All routes use GET under `/api/address` by default. Unknown identifiers and mismatched parents return HTTP 200 with `[]`. Send `Accept: application/json` to receive a 401 JSON error for an unauthenticated request.
+
+| Path after the prefix | Route name | Service method |
+| --- | --- | --- |
+| `/regions` | `address.regions.all` | `Regions(ctx)` |
+| `/provinces` | `address.provinces.all` | `Provinces(ctx)` |
+| `/provinces/{regionId}` | `address.provinces.region` | `ProvincesByRegion(ctx, regionID)` |
+| `/cities/{provinceId}` | `address.cities.province` | `CitiesByProvince(ctx, provinceID)` |
+| `/cities/{regionId}/{provinceId}` | `address.cities.region.province` | `CitiesByRegionAndProvince(ctx, regionID, provinceID)` |
+| `/barangays/{cityId}` | `address.barangay.city` | `BarangaysByCity(ctx, cityID)` |
+
+Use `CitiesByRegion(ctx, regionID)` or `BarangaysByRegionProvinceAndCity(ctx, regionID, provinceID, cityID)` directly for the two repository queries without a PHP route. Regions sort by region code, the complete province list follows publication order, and filtered lists sort by name using the database collation.
+
+## Configuration
+
+```go
+// Example for an explicitly public directory on the web group.
+address.New(func(cfg *address.Config) {
+    cfg.Prefix = "/directory"
+    cfg.Middleware = nil
+    cfg.CacheTTL = 0
+})
+```
+
+- `ADDRESS_PREFIX` controls the full path. Use `cfg.Web = false` for bare routes and supply suitable `cfg.Middleware` for the host's guard.
+- `cfg.Tables` maps regions, provinces, cities and barangays to the application's table names for migrations, seeding, lookups and resolution. For example, set `cfg.Tables.Cities = "ph_cities"`.
+- `ADDRESS_CACHE_TTL` accepts Go durations such as `24h` or `0` to disable caching. Laravel for Go requires a positive expiry, so populated lists default to 100 years to approximate PHP's permanent cache. Empty lookups, named connections and open transactions bypass storage. Clear the application cache when replacing an existing publication.
+
+## Model integration
+
+Use `migrations.Address` from `go.yajrabox.com/address/migrations` in a table definition, or call `schema.Alter(ctx, "contacts", migrations.Address)`. For removal use `migrations.DropAddress(ctx, "contacts")`. The street and four indexed identifiers are nullable.
+
+```go
+type Contact struct {
+    ID int64
+    address.HasAddress
+}
+
+contact, err := model.Find[Contact](ctx, 1)
+if err != nil {
+    return err
+}
+location, err := contact.Resolve(ctx)
+if err != nil {
+    return err
+}
+fmt.Println(location.Region.Name, location.String())
+```
+
+`contact.Address(ctx)` returns the formatted street, barangay, city and province. Missing relationships use zero values. The full ten-digit barangay code belongs in `barangay_id`. Use the native `model.Query[address.City]()` and other model builders for additional reads on the default tables. For bulk reads declare relationships on the application model and eager-load with `With`, as in [the integration test](address_test.go).
 
 ## License
 

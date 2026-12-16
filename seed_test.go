@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/auth"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
@@ -24,8 +25,9 @@ import (
 func newApp(t *testing.T, changes ...func(*address.Config)) *laraveltest.Client {
 	t.Helper()
 	return laraveltest.New(t, laravel.Options{
-		Drivers:  []db.Driver{sqlite.Driver},
-		Packages: []laravel.Package{address.New(changes...)},
+		Drivers:    []db.Driver{sqlite.Driver},
+		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(auth.Session[User]{}) },
+		Packages:   []laravel.Package{address.New(changes...)},
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}), laraveltest.RefreshDatabase)
 }
 
@@ -143,6 +145,8 @@ func TestAddressColumns(t *testing.T) {
 
 func TestInvalidConfigStopsStartup(t *testing.T) {
 	for name, change := range map[string]func(*address.Config){
+		"negative TTL":           func(cfg *address.Config) { cfg.CacheTTL = -1 },
+		"wildcard prefix":        func(cfg *address.Config) { cfg.Prefix = "/example/{path}" },
 		"invalid table":          func(cfg *address.Config) { cfg.Tables.Cities = "invalid table" },
 		"same table":             func(cfg *address.Config) { cfg.Tables.Cities = "provinces" },
 		"sheet zero":             func(cfg *address.Config) { cfg.PublicationSheet = 0 },
