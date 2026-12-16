@@ -23,7 +23,7 @@ var snapshot []byte
 
 func (s *Service) publication(ctx context.Context) ([]psgc.Record, error) {
 	if s.cfg.PublicationPath != "" {
-		return psgc.Read(ctx, s.cfg.PublicationPath, s.cfg.PublicationSheet)
+		return psgc.Read(ctx, s.cfg.PublicationPath, s.cfg.worksheet())
 	}
 	in, err := gzip.NewReader(bytes.NewReader(snapshot))
 	if err != nil {

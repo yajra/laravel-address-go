@@ -16,7 +16,7 @@ func main() {
 	if len(os.Args) != 2 {
 		log.Fatal("usage: go run ./internal/snapshot publication.xlsx > snapshot.csv.gz")
 	}
-	records, err := psgc.Read(context.Background(), os.Args[1], 4)
+	records, err := psgc.Read(context.Background(), os.Args[1], "4")
 	if err != nil {
 		log.Fatal(err)
 	}

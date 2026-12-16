@@ -117,6 +117,38 @@ func TestSeedRespectsContextAndPublication(t *testing.T) {
 	c.AssertDatabaseEmpty("regions")
 }
 
+// The OpenSpout fixture has a notes sheet and a PSGC sheet without dimensions.
+// Its data rows have one fewer and one more cell than the header, respectively.
+func TestConfiguredWorksheet(t *testing.T) {
+	for _, sheet := range []string{"PSGC", "2"} {
+		t.Run(sheet, func(t *testing.T) {
+			c := laraveltest.New(t, laravel.Options{
+				Drivers: []db.Driver{sqlite.Driver}, Packages: []laravel.Package{address.New()},
+			}, laraveltest.Env(map[string]string{
+				"DATABASE_URL": "sqlite::memory:", "ADDRESS_PUBLICATION_PATH": "testdata/worksheets.xlsx",
+				"ADDRESS_PUBLICATION_SHEET": sheet,
+			}), laraveltest.RefreshDatabase)
+			c.Seed(address.Seeder)
+			c.AssertDatabaseCount("regions", 2).
+				AssertDatabaseHas("regions", db.Values{
+					"code": "0100000000", "name": "Region I", "region_id": "01", "correspondence_code": "010000000",
+				}).
+				AssertDatabaseHas("regions", db.Values{
+					"code": "0200000000", "name": "Region II", "region_id": "02", "correspondence_code": "020000000",
+				})
+			c.AssertDatabaseEmpty("provinces").AssertDatabaseEmpty("cities").AssertDatabaseEmpty("barangays")
+		})
+	}
+	c := newApp(t, func(cfg *address.Config) {
+		cfg.PublicationPath = "testdata/worksheets.xlsx"
+		cfg.PublicationSheetName = "psgc"
+	})
+	if err := address.From(c.Context()).Seed(c.Context()); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Fatalf("sheet names must match exactly, got %v", err)
+	}
+	c.AssertDatabaseEmpty("regions")
+}
+
 func TestAddressColumns(t *testing.T) {
 	c := newApp(t)
 	ctx := c.Context()
@@ -150,6 +182,8 @@ func TestInvalidConfigStopsStartup(t *testing.T) {
 		"invalid table":          func(cfg *address.Config) { cfg.Tables.Cities = "invalid table" },
 		"same table":             func(cfg *address.Config) { cfg.Tables.Cities = "provinces" },
 		"sheet zero":             func(cfg *address.Config) { cfg.PublicationSheet = 0 },
+		"blank sheet":            func(cfg *address.Config) { cfg.PublicationSheetName = " " },
+		"wrong embedded name":    func(cfg *address.Config) { cfg.PublicationSheetName = "Notes" },
 		"missing embedded sheet": func(cfg *address.Config) { cfg.PublicationSheet = 2 },
 	} {
 		t.Run(name, func(t *testing.T) {

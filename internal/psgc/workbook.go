@@ -20,9 +20,9 @@ type Record struct {
 
 var headers = [...]string{"10-digit PSGC", "Name", "Correspondence Code", "Geographic Level", "City Class"}
 
-// Read opens a local PSA workbook. Sheet numbers follow workbook order,
-// including hidden sheets, rather than Excel's internal file numbering.
-func Read(ctx context.Context, filename string, sheet int) ([]Record, error) {
+// Read opens a local PSA workbook by exact worksheet name or one-based
+// workbook position. Hidden sheets count toward the position.
+func Read(ctx context.Context, filename, sheet string) ([]Record, error) {
 	book, err := zip.OpenReader(filename)
 	if err != nil {
 		return nil, err
@@ -69,14 +69,14 @@ func Read(ctx context.Context, filename string, sheet int) ([]Record, error) {
 		}
 		if header {
 			for i, want := range headers {
-				for col, title := range values {
-					if strings.TrimSpace(title) == want {
+				for _, cell := range row.Cells {
+					col := strings.TrimRight(cell.Ref, "0123456789")
+					if strings.TrimSpace(values[col]) == want {
 						columns[i] = col
-						break
 					}
 				}
 				if columns[i] == "" {
-					return fmt.Errorf("sheet %d: missing %q column", sheet, want)
+					return fmt.Errorf("sheet %s: missing %q column", sheet, want)
 				}
 			}
 			header = false
@@ -92,7 +92,7 @@ func Read(ctx context.Context, filename string, sheet int) ([]Record, error) {
 		return nil, err
 	}
 	if len(records) == 0 {
-		return nil, fmt.Errorf("sheet %d has no PSGC data", sheet)
+		return nil, fmt.Errorf("sheet %s has no PSGC data", sheet)
 	}
 	return records, nil
 }
@@ -115,10 +115,11 @@ func (t text) String() string {
 	return t.Plain + strings.Join(t.Runs, "")
 }
 
-func worksheet(book fs.FS, sheet int) (string, error) {
+func worksheet(book fs.FS, sheet string) (string, error) {
 	var workbook struct {
 		Sheets []struct {
-			ID string `xml:"id,attr"`
+			ID   string `xml:"id,attr"`
+			Name string `xml:"name,attr"`
 		} `xml:"sheets>sheet"`
 	}
 	var rels struct {
@@ -136,18 +137,28 @@ func worksheet(book fs.FS, sheet int) (string, error) {
 			return "", fmt.Errorf("%s: %w", name, err)
 		}
 	}
-	if sheet < 1 || sheet > len(workbook.Sheets) {
-		return "", fmt.Errorf("sheet %d not found in workbook", sheet)
+	index, err := strconv.Atoi(sheet)
+	if err != nil {
+		index = 0
+		for i, entry := range workbook.Sheets {
+			if entry.Name == sheet {
+				index = i + 1
+				break
+			}
+		}
+	}
+	if index < 1 || index > len(workbook.Sheets) {
+		return "", fmt.Errorf("sheet %s not found in workbook", sheet)
 	}
 	for _, rel := range rels.Items {
-		if rel.ID == workbook.Sheets[sheet-1].ID {
+		if rel.ID == workbook.Sheets[index-1].ID {
 			if path.IsAbs(rel.Target) {
 				return strings.TrimPrefix(rel.Target, "/"), nil
 			}
 			return path.Join("xl", rel.Target), nil
 		}
 	}
-	return "", fmt.Errorf("missing worksheet relationship for sheet %d", sheet)
+	return "", fmt.Errorf("missing worksheet relationship for sheet %s", sheet)
 }
 
 // Decode large XML parts one row or shared string at a time.

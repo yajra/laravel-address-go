@@ -7,6 +7,7 @@ import (
 	"maps"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -32,6 +33,8 @@ type Config struct {
 	PublicationPath string
 	// PublicationSheet is a one-based worksheet number, including hidden sheets.
 	PublicationSheet int
+	// PublicationSheetName selects an exact worksheet name and takes precedence over the number.
+	PublicationSheetName string
 }
 
 // Package registers the lookup service, migrations and PSGC seeder.
@@ -68,11 +71,16 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		Web:        true,
 		Middleware: []web.Middleware{auth.Authenticate{}},
 		// Laravel for Go v0.3 requires a positive duration even for reference data.
-		CacheTTL:         env.Value("ADDRESS_CACHE_TTL", 100*365*24*time.Hour, time.ParseDuration),
-		Tables:           migrations.DefaultTables(),
-		Migrations:       env.Bool("ADDRESS_MIGRATIONS", true),
-		PublicationPath:  env.String("ADDRESS_PUBLICATION_PATH", ""),
-		PublicationSheet: env.Int("ADDRESS_PUBLICATION_SHEET", 4),
+		CacheTTL:        env.Value("ADDRESS_CACHE_TTL", 100*365*24*time.Hour, time.ParseDuration),
+		Tables:          migrations.DefaultTables(),
+		Migrations:      env.Bool("ADDRESS_MIGRATIONS", true),
+		PublicationPath: env.String("ADDRESS_PUBLICATION_PATH", ""),
+	}
+	sheet := env.String("ADDRESS_PUBLICATION_SHEET", "4")
+	if index, err := strconv.Atoi(sheet); err == nil {
+		cfg.PublicationSheet = index
+	} else {
+		cfg.PublicationSheetName = sheet
 	}
 	for _, configure := range p.configure {
 		configure(&cfg)
@@ -93,8 +101,12 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		}
 	}
 	cfg.Middleware = slices.Clone(cfg.Middleware)
-	if cfg.PublicationSheet < 1 || (cfg.PublicationPath == "" && cfg.PublicationSheet != 4) {
-		return fmt.Errorf("address: ADDRESS_PUBLICATION_SHEET must be positive and the embedded publication uses sheet 4")
+	selector := cfg.worksheet()
+	if strings.TrimSpace(selector) == "" || (cfg.PublicationSheetName == "" && cfg.PublicationSheet < 1) {
+		return fmt.Errorf("address: ADDRESS_PUBLICATION_SHEET requires a positive index or a worksheet name")
+	}
+	if cfg.PublicationPath == "" && selector != "4" && selector != "PSGC" {
+		return fmt.Errorf("address: ADDRESS_PUBLICATION_SHEET must select sheet 4 (PSGC) for the embedded publication")
 	}
 	t := cfg.Tables
 	seen := make(map[string]bool)
@@ -117,4 +129,11 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	}
 	app.Seeders(laravel.Seeder{Name: Seeder, Run: s.Seed})
 	return s.registerForm(app)
+}
+
+func (cfg Config) worksheet() string {
+	if cfg.PublicationSheetName != "" {
+		return cfg.PublicationSheetName
+	}
+	return strconv.Itoa(cfg.PublicationSheet)
 }

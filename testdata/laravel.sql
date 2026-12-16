@@ -1,0 +1,27 @@
+-- SQLite schema and one seeded row per table from yajra/laravel-address at f57d18f.
+CREATE TABLE "regions" ("id" integer primary key autoincrement not null, "code" varchar not null, "name" varchar not null, "region_id" varchar not null, "correspondence_code" varchar not null);
+CREATE UNIQUE INDEX "regions_code_unique" on "regions" ("code");
+CREATE INDEX "regions_region_id_index" on "regions" ("region_id");
+INSERT INTO regions VALUES (3, '0100000000', 'Region I (Ilocos Region)', '01', '010000000');
+CREATE TABLE "provinces" ("id" integer primary key autoincrement not null, "code" varchar not null, "name" varchar not null, "region_id" varchar not null, "province_id" varchar not null, "correspondence_code" varchar not null);
+CREATE INDEX "province_idx_1" on "provinces" ("region_id", "province_id");
+CREATE UNIQUE INDEX "provinces_code_unique" on "provinces" ("code");
+CREATE INDEX "provinces_province_id_index" on "provinces" ("province_id");
+CREATE INDEX "provinces_region_id_index" on "provinces" ("region_id");
+INSERT INTO provinces VALUES (25, '0102800000', 'Ilocos Norte', '01', '01028', '012800000');
+CREATE TABLE "cities" ("id" integer primary key autoincrement not null, "code" varchar not null, "name" varchar not null, "region_id" varchar not null, "province_id" varchar not null, "city_id" varchar not null, "correspondence_code" varchar not null);
+CREATE INDEX "cities_city_id_index" on "cities" ("city_id");
+CREATE UNIQUE INDEX "cities_code_unique" on "cities" ("code");
+CREATE INDEX "cities_idx_1" on "cities" ("region_id", "province_id");
+CREATE INDEX "cities_idx_2" on "cities" ("region_id", "province_id", "city_id");
+CREATE INDEX "cities_province_id_index" on "cities" ("province_id");
+CREATE INDEX "cities_region_id_index" on "cities" ("region_id");
+INSERT INTO cities VALUES (108, '0102801000', 'Adams', '01', '01028', '0102801', '012801000');
+CREATE TABLE "barangays" ("id" integer primary key autoincrement not null, "code" varchar not null, "name" varchar not null, "region_id" varchar not null, "province_id" varchar not null, "city_id" varchar not null, "correspondence_code" varchar not null);
+CREATE INDEX "barangay_idx_1" on "barangays" ("region_id", "province_id");
+CREATE INDEX "barangay_idx_2" on "barangays" ("region_id", "province_id", "city_id");
+CREATE INDEX "barangays_city_id_index" on "barangays" ("city_id");
+CREATE UNIQUE INDEX "barangays_code_unique" on "barangays" ("code");
+CREATE INDEX "barangays_province_id_index" on "barangays" ("province_id");
+CREATE INDEX "barangays_region_id_index" on "barangays" ("region_id");
+INSERT INTO barangays VALUES (2894, '0102801001', 'Adams', '01', '01028', '0102801', '012801001');

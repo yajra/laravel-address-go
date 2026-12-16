@@ -55,14 +55,14 @@ func TestReadWorkbookInSheetOrder(t *testing.T) {
 <c r="D3" t="inlineStr"><is><t>City</t></is></c>
 <c r="AB3"><v>137601000</v></c>
 </row>`)
-	rows, err := psgc.Read(t.Context(), name, 2)
+	rows, err := psgc.Read(t.Context(), name, "2")
 	want := psgc.Record{Code: "1380200000", Name: "Las Piñas", Level: "City", Correspondence: "137601000"}
 	if err != nil || len(rows) != 1 || rows[0] != want {
 		t.Fatalf("got %+v, %v", rows, err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := psgc.Read(ctx, name, 2); !errors.Is(err, context.Canceled) {
+	if _, err := psgc.Read(ctx, name, "2"); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled: %v", err)
 	}
 }
@@ -70,15 +70,16 @@ func TestReadWorkbookInSheetOrder(t *testing.T) {
 func TestRejectsUnusableWorksheets(t *testing.T) {
 	for _, tc := range []struct {
 		rows  string
-		sheet int
+		sheet string
 		want  string
 	}{
-		{headers, 3, "sheet 3 not found"},
-		{headers, 1, "missing worksheet relationship"},
-		{headers, 2, "no PSGC data"},
-		{`<row><c r="A1"><v>hello</v></c></row>`, 2, "missing"},
-		{headers + `<row><c r="A2" t="s"><v>9</v></c></row>`, 2, "invalid shared string"},
-		{headers + "<row>", 2, "XML syntax error"},
+		{headers, "3", "sheet 3 not found"},
+		{headers, "Unknown", "sheet Unknown not found"},
+		{headers, "1", "missing worksheet relationship"},
+		{headers, "2", "no PSGC data"},
+		{`<row><c r="A1"><v>hello</v></c></row>`, "2", "missing"},
+		{headers + `<row><c r="A2" t="s"><v>9</v></c></row>`, "2", "invalid shared string"},
+		{headers + "<row>", "2", "XML syntax error"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			_, err := psgc.Read(t.Context(), workbook(t, tc.rows), tc.sheet)

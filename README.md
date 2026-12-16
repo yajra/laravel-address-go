@@ -30,7 +30,9 @@ laravel db:seed address:psgc
 
 The seeder uses the **Philippine Statistics Authority (PSA)** [Philippine Standard Geographic Code](https://psa.gov.ph/classification/psgc/) publication for Q1 2026. See [the snapshot notes](data/README.md) for provenance and regeneration. A duplicate code fails the import and rolls back the new rows. Existing data is never truncated.
 
-If your app shares the PHP package's migrated database, set `ADDRESS_MIGRATIONS=false` and skip seeding populated tables. Use `ADDRESS_PUBLICATION_PATH` to read a compatible XLSX workbook at seed time. `ADDRESS_PUBLICATION_SHEET` is one-based and defaults to 4, counting hidden sheets.
+If your app shares the PHP package's migrated database, set `ADDRESS_MIGRATIONS=false` and skip seeding populated tables.
+
+To import a different publication, set `ADDRESS_PUBLICATION_PATH` to a trusted local XLSX file. Select its worksheet with `ADDRESS_PUBLICATION_SHEET`. Use a one-based position (default `4`, counting hidden sheets) or the exact worksheet name, such as `PSGC`. In Go, `cfg.PublicationSheetName` takes precedence over `cfg.PublicationSheet`. Missing sheets, missing required headers and malformed PSGC codes fail the import before any insert.
 
 ## Lookups
 
@@ -134,6 +136,26 @@ GOWORK=off go run .
 Open [the form](http://127.0.0.1:18427/) or [the Adams JSON handler](http://127.0.0.1:18427/adams). Use `go run . -port 18428` if needed. This example binds to loopback, disables authentication for lookups, and seeds a fresh in-memory database. The preview checks that the selected codes belong together. It does not save submitted addresses.
 
 The example alone uses a relative `replace` for local development. Its [bootstrap](examples/sqlite/bootstrap/app.go) shows registration, migration and seeding.
+
+## Verification
+
+Run these checks from the repository root.
+
+```sh
+export GOWORK=off
+gofmt -l .
+node --check public/address.js
+go mod tidy -diff
+go mod verify
+go vet ./...
+go test ./...
+go test -race ./...
+(cd examples/sqlite && go mod tidy -diff && go mod verify && go vet ./... && go test ./... && go test -race ./...)
+```
+
+The SQLite tests compare all 43,801 seeded rows, 1,911 HTTP lookups and 1,673 service lookups with results from the PHP package. They also read a [PHP-created database fixture](testdata/laravel.sql) and import a [two-sheet workbook](testdata/worksheets.xlsx) with uneven row lengths.
+
+To run the database integration test, set `ADDRESS_TEST_DATABASE_URL` to a disposable PostgreSQL, MySQL or MariaDB server URL. The test account needs permission to create a separate test database. Run `go test -count=1 -run '^TestDatabaseDriver$' .`.
 
 ## License
 
