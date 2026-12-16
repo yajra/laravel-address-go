@@ -1,5 +1,8 @@
 # Philippine Address for Laravel for Go
 
+[![CI](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml/badge.svg)](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml)
+[![Go Reference](https://pkg.go.dev/badge/go.yajrabox.com/address.svg)](https://pkg.go.dev/go.yajrabox.com/address)
+
 A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-address/tree/c44c86a83b1a8dd03f4c5d2bf2af52de0380d8a1). Requires Go 1.27 and Laravel for Go v0.3.0.
 
 ## Installation
@@ -151,11 +154,22 @@ go vet ./...
 go test ./...
 go test -race ./...
 (cd examples/sqlite && go mod tidy -diff && go mod verify && go vet ./... && go test ./... && go test -race ./...)
+python3 -B -m unittest discover -s .github/scripts
 ```
 
 The SQLite tests compare all 43,801 seeded rows, 1,911 HTTP lookups and 1,673 service lookups with results from the PHP package. They also read a [PHP-created database fixture](testdata/laravel.sql) and import a [two-sheet workbook](testdata/worksheets.xlsx) with uneven row lengths.
 
-To run the database integration test, set `ADDRESS_TEST_DATABASE_URL` to a disposable PostgreSQL, MySQL or MariaDB server URL. The test account needs permission to create a separate test database. Run `go test -count=1 -run '^TestDatabaseDriver$' .`.
+To run the database integration test, set `ADDRESS_TEST_DATABASE_URL` to a disposable PostgreSQL, MySQL or MariaDB server URL. The test account needs permission to create a separate test database. Run `go test -count=2 -run '^TestDatabaseDriver$' .` to check repeated imports in isolated transactions.
+
+## Releases
+
+Pushes to `main` and pull requests run CI. Publication is manual. A pushed tag makes that version available to Go consumers.
+
+1. Check the GitHub account and intended commit. From a clean checkout of `main` with full history and tags, preview the first version with `GITHUB_REPOSITORY=yajra/laravel-address-go GOWORK=off REQUESTED_TAG=v0.1.0 python3 -B .github/scripts/release.py plan`. Confirm the module is `go.yajrabox.com/address`. This command only prints a plan.
+2. After approval, use **Actions → Publish Go module → Run workflow** on `main`. Enter the first stable tag explicitly, for example `v0.1.0`. For subsequent releases, leave the tag blank to infer it from Conventional Commits or supply a newer compatible version.
+3. The workflow tests the selected commit, checks that `main` still points to it, then creates the tag and GitHub Release. Verify the tag's commit, release notes and `go get go.yajrabox.com/address@<tag>` in a separate application without local replacements.
+
+If the tag exists but the GitHub Release is missing, verify the remote tag points to the intended commit. Run the workflow with that exact tag and `sync_only` enabled to create the missing release. Recovery keeps existing tags and published releases intact. Use a fresh version for any code correction.
 
 ## License
 
