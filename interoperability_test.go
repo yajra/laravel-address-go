@@ -1,6 +1,7 @@
 package address_test
 
 import (
+	"context"
 	"os"
 	"testing"
 
@@ -27,6 +28,9 @@ func TestExistingPHPDatabase(t *testing.T) {
 		Drivers:    []db.Driver{sqlite.Driver},
 		Packages:   []laravel.Package{address.New()},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(auth.Session[User]{}) },
+		Seeders: []laravel.Seeder{{Name: "users", Run: func(ctx context.Context) error {
+			return db.Table("users").Insert(ctx, db.Values{"id": user.ID, "password": user.Password, "remember_token": ""})
+		}}},
 		Routes: laravel.Routes{Web: func(router *routing.Router, _ *config.Config) {
 			router.Get("/login", func(*web.Request) *web.Response { return web.Text("Sign in") }).Name("login")
 			router.Post("/login", func(r *web.Request) *web.Response {
@@ -42,7 +46,9 @@ func TestExistingPHPDatabase(t *testing.T) {
 				return web.Text("Signed out")
 			})
 		}},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "ADDRESS_MIGRATIONS": "false"}))
+	}, laraveltest.Env(map[string]string{
+		"DATABASE_URL": "sqlite::memory:", "ADDRESS_MIGRATIONS": "false", "ADDRESS_REGISTER_SEEDER": "false",
+	}))
 	ctx := c.Context()
 	if _, err := db.Unprepared(ctx, string(schema)); err != nil {
 		t.Fatal(err)
@@ -51,9 +57,8 @@ func TestExistingPHPDatabase(t *testing.T) {
 	if _, err := db.Unprepared(ctx, "CREATE TABLE users (id INTEGER PRIMARY KEY, password TEXT, remember_token TEXT)"); err != nil {
 		t.Fatal(err)
 	}
-	if err := db.Table("users").Insert(ctx, db.Values{"id": user.ID, "password": user.Password, "remember_token": ""}); err != nil {
-		t.Fatal(err)
-	}
+	c.Command("db:seed").AssertSuccessful()
+	c.AssertDatabaseCount("users", 1)
 	const path = "/api/address/barangays/0102801"
 	browser := c.NewBrowser().WithoutRedirects()
 	browser.Get(path).AssertRedirect("/login")

@@ -33,7 +33,14 @@ laravel db:seed address:psgc
 
 The seeder uses the **Philippine Statistics Authority (PSA)** [Philippine Standard Geographic Code](https://psa.gov.ph/classification/psgc/) publication for Q1 2026. See [the snapshot notes](data/README.md) for provenance and regeneration. A duplicate code fails the import and rolls back the new rows. Existing data is never truncated.
 
-If your app shares the PHP package's migrated database, set `ADDRESS_MIGRATIONS=false` and skip seeding populated tables.
+Laravel's unqualified `db:seed` runs all registered seeders. Set `ADDRESS_REGISTER_SEEDER=false` after importing if the application runs `db:seed` repeatedly. This removes `address:psgc` from the command while keeping `address.From(ctx).Seed(ctx)` available for explicit imports.
+
+If PHP already manages and populates your address tables, use both settings below. The Go app can then run its own migrations and seeders without recreating or repopulating the shared tables.
+
+```dotenv
+ADDRESS_MIGRATIONS=false
+ADDRESS_REGISTER_SEEDER=false
+```
 
 To import a different publication, set `ADDRESS_PUBLICATION_PATH` to a trusted local XLSX file. Select its worksheet with `ADDRESS_PUBLICATION_SHEET`. Use a one-based position (default `4`, counting hidden sheets) or the exact worksheet name, such as `PSGC`. In Go, `cfg.PublicationSheetName` takes precedence over `cfg.PublicationSheet`. Missing sheets, missing required headers and malformed PSGC codes fail the import before any insert.
 

@@ -149,6 +149,20 @@ func TestConfiguredWorksheet(t *testing.T) {
 	c.AssertDatabaseEmpty("regions")
 }
 
+func TestExplicitImportWithoutRegisteredSeeder(t *testing.T) {
+	c := newApp(t, func(cfg *address.Config) {
+		cfg.RegisterSeeder = false
+		cfg.PublicationPath = "testdata/worksheets.xlsx"
+		cfg.PublicationSheetName = "PSGC"
+	})
+	c.Seed()
+	c.AssertDatabaseEmpty("regions")
+	if err := address.From(c.Context()).Seed(c.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseCount("regions", 2)
+}
+
 func TestAddressColumns(t *testing.T) {
 	c := newApp(t)
 	ctx := c.Context()

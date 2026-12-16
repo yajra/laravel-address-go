@@ -29,6 +29,9 @@ type Config struct {
 	CacheTTL   time.Duration
 	Tables     migrations.Tables
 	Migrations bool
+	// RegisterSeeder includes address:psgc in Laravel's db:seed command.
+	// Disable it when the application shares prepopulated reference tables.
+	RegisterSeeder bool
 	// PublicationPath selects a local PSA workbook instead of the embedded snapshot.
 	PublicationPath string
 	// PublicationSheet is a one-based worksheet number, including hidden sheets.
@@ -74,6 +77,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		CacheTTL:        env.Value("ADDRESS_CACHE_TTL", 100*365*24*time.Hour, time.ParseDuration),
 		Tables:          migrations.DefaultTables(),
 		Migrations:      env.Bool("ADDRESS_MIGRATIONS", true),
+		RegisterSeeder:  env.Bool("ADDRESS_REGISTER_SEEDER", true),
 		PublicationPath: env.String("ADDRESS_PUBLICATION_PATH", ""),
 	}
 	sheet := env.String("ADDRESS_PUBLICATION_SHEET", "4")
@@ -127,7 +131,9 @@ func (p *Package) Register(app *laravel.Registrar) error {
 	if cfg.Migrations {
 		app.Migrations(migrations.For(cfg.Tables)...)
 	}
-	app.Seeders(laravel.Seeder{Name: Seeder, Run: s.Seed})
+	if cfg.RegisterSeeder {
+		app.Seeders(laravel.Seeder{Name: Seeder, Run: s.Seed})
+	}
 	return s.registerForm(app)
 }
 

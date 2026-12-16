@@ -10,6 +10,7 @@ import (
 	"time"
 
 	laravel "go.laravel.com"
+	"go.laravel.com/cache"
 	"go.laravel.com/config"
 	"go.laravel.com/db"
 	"go.laravel.com/db/sqlite"
@@ -120,6 +121,18 @@ func TestBareRoutesAndEnvironmentPrefix(t *testing.T) {
 	c.GetJSON("/lookups/regions").AssertOK().AssertHeader("X-Address-Session", "false").AssertJSONCount("", 0)
 }
 
+func TestLookupReportsMissingTableAndRecoversAfterMigration(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{
+		Drivers: []db.Driver{sqlite.Driver},
+		Packages: []laravel.Package{address.New(func(cfg *address.Config) {
+			cfg.Middleware = nil
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}))
+	c.GetJSON("/api/address/regions").AssertInternalServerError()
+	c.Command("migrate").AssertSuccessful()
+	c.GetJSON("/api/address/regions").AssertOK().AssertJSONCount("", 0)
+}
+
 // Migrate without RefreshDatabase so that the cache tests issue real committed reads.
 func cachedApp(t *testing.T, ttl time.Duration) *laraveltest.Client {
 	t.Helper()
@@ -184,6 +197,31 @@ func TestCacheIsolationAndTransactions(t *testing.T) {
 	cancel()
 	if _, err := s.Regions(canceled); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled cache hit: %v", err)
+	}
+}
+
+func TestDefaultTTLInDatabaseCache(t *testing.T) {
+	c := laraveltest.New(t, laravel.Options{
+		Drivers: []db.Driver{sqlite.Driver}, Packages: []laravel.Package{address.New()},
+		Migrations: []db.Migration{{Name: "0001_create_cache", Run: cache.CreateTables}},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "CACHE_STORE": "database"}))
+	c.Command("migrate").AssertSuccessful()
+	ctx := c.Context()
+	if err := db.Table("regions").Insert(ctx, db.Values{
+		"region_id": "01", "code": "0100000000", "name": "Ilocos Region", "correspondence_code": "010000000",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	s := address.From(ctx)
+	if _, err := s.Regions(ctx); err != nil {
+		t.Fatal(err)
+	}
+	c.AssertDatabaseCount("cache", 1)
+	if _, err := db.Table("regions").WhereEq("region_id", "01").Delete(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if rows, err := s.Regions(ctx); err != nil || len(rows) != 1 || rows[0].Name != "Ilocos Region" {
+		t.Fatalf("database cache hit: %v, %v", rows, err)
 	}
 }
 
