@@ -1,0 +1,33 @@
+<div data-address data-prefix="{{addressPrefix}}" aria-busy="true">
+    <div class="form-group">
+        <label for="region_id">Region</label>
+        <select class="form-control" id="region_id" name="region_id"{{if error "region_id"}} aria-invalid="true" aria-describedby="region-error"{{end}}>
+            {{range addressRegions}}<option value="{{.RegionID}}"{{if selected "region_id" .RegionID $.RegionID}} selected{{end}}>{{.Name}}</option>{{end}}
+        </select>
+        {{with error "region_id"}}<span id="region-error" class="invalid-feedback">{{.}}</span>{{end}}
+    </div>
+    <div class="form-group">
+        <label for="province_id">Province</label>
+        <select class="form-control" id="province_id" name="province_id" data-selected="{{old "province_id" .ProvinceID}}" disabled{{if error "province_id"}} aria-invalid="true" aria-describedby="province-error"{{end}}></select>
+        {{with error "province_id"}}<span id="province-error" class="invalid-feedback">{{.}}</span>{{end}}
+    </div>
+    <div class="form-group">
+        <label for="city_id">City or municipality</label>
+        <select class="form-control" id="city_id" name="city_id" data-selected="{{old "city_id" .CityID}}" disabled{{if error "city_id"}} aria-invalid="true" aria-describedby="city-error"{{end}}></select>
+        {{with error "city_id"}}<span id="city-error" class="invalid-feedback">{{.}}</span>{{end}}
+    </div>
+    <div class="form-group">
+        <label for="barangay_id">Barangay</label>
+        <select class="form-control" id="barangay_id" name="barangay_id" data-selected="{{old "barangay_id" .BarangayID}}" disabled{{if error "barangay_id"}} aria-invalid="true" aria-describedby="barangay-error"{{end}}></select>
+        {{with error "barangay_id"}}<span id="barangay-error" class="invalid-feedback">{{.}}</span>{{end}}
+    </div>
+    <div class="form-group">
+        <label for="street">Street</label>
+        <input type="text" class="form-control" name="street" id="street" autocomplete="address-line1" value="{{old "street" .Street}}"{{if error "street"}} aria-invalid="true" aria-describedby="street-error"{{end}}>
+        {{with error "street"}}<span id="street-error" class="invalid-feedback">{{.}}</span>{{end}}
+    </div>
+    <span role="status"></span>
+    <button type="button" data-retry hidden>Try again</button>
+    <noscript>Enable JavaScript to load the address options.</noscript>
+</div>
+<script type="module" src="{{vendorAsset "address" "address.js"}}"></script>

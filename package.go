@@ -116,5 +116,5 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		app.Migrations(migrations.For(cfg.Tables)...)
 	}
 	app.Seeders(laravel.Seeder{Name: Seeder, Run: s.Seed})
-	return nil
+	return s.registerForm(app)
 }

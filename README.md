@@ -106,6 +106,35 @@ fmt.Println(location.Region.Name, location.String())
 
 `contact.Address(ctx)` returns the formatted street, barangay, city and province. Missing relationships use zero values. The full ten-digit barangay code belongs in `barangay_id`. Use the native `model.Query[address.City]()` and other model builders for additional reads on the default tables. For bulk reads declare relationships on the application model and eager-load with `With`, as in [the integration test](address_test.go).
 
+## Cascading form
+
+Include the package view inside the application's own form. Pass an `address.HasAddress` value as `.Fields`, using its zero value for a new record.
+
+```html
+<form method="post" action="/contacts">
+    {{csrfField}}
+    {{template "address::form" .Fields}}
+    <button type="submit">Save</button>
+</form>
+```
+
+The region list comes from the server. The embedded script fetches provinces, cities and barangays with the configured prefix and the current user's cookies. It restores saved selections, respects flashed input and displays field errors. Allow the script under `/vendor/address/` in your asset policy. The form needs no jQuery, bundler or CDN.
+
+To change the markup, override `resources/views/vendor/address/form.html`. The view uses the `addressRegions` and `addressPrefix` helpers. Keep the field names and data attributes if you reuse the script. The host owns validation, saving and authorization for submissions.
+
+## Run the SQLite example
+
+From a checkout of this repository, run
+
+```sh
+cd examples/sqlite
+GOWORK=off go run .
+```
+
+Open [the form](http://127.0.0.1:18427/) or [the Adams JSON handler](http://127.0.0.1:18427/adams). Use `go run . -port 18428` if needed. This example binds to loopback, disables authentication for lookups, and seeds a fresh in-memory database. The preview checks that the selected codes belong together. It does not save submitted addresses.
+
+The example alone uses a relative `replace` for local development. Its [bootstrap](examples/sqlite/bootstrap/app.go) shows registration, migration and seeding.
+
 ## License
 
 The Go code is distributed under the [MIT license](LICENSE.md). Geographic data is provided by the Philippine Statistics Authority.
