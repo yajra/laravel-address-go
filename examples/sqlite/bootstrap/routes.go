@@ -1,6 +1,7 @@
 package bootstrap
 
 import (
+	_ "embed"
 	"strings"
 
 	"go.laravel.com/config"
@@ -9,7 +10,13 @@ import (
 	"go.yajrabox.com/address"
 )
 
+//go:embed pin.svg
+var pin string
+
 func routes(router *routing.Router, _ *config.Config) {
+	router.Get("/pin.svg", func(*web.Request) *web.Response {
+		return web.Text(pin).WithHeader("Content-Type", "image/svg+xml")
+	})
 	router.Get("/", func(r *web.Request) *web.Response {
 		return preview(r, address.HasAddress{
 			RegionID: new("01"), ProvinceID: new("01028"), CityID: new("0102812"),

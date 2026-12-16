@@ -54,6 +54,9 @@ func TestConsumer(t *testing.T) {
 	if !strings.Contains(html, `data-selected="0102812001"`) || !strings.Contains(html, "Laoag, Ilocos Norte") {
 		t.Fatalf("missing initial form: %.500s", html)
 	}
+	if !strings.Contains(html, `rel="icon" type="image/svg+xml" href="/pin.svg"`) || !strings.HasPrefix(get("/pin.svg"), "<svg") {
+		t.Fatal("missing embedded map pin")
+	}
 	if script := get("/vendor/address/address.js"); !strings.Contains(script, "AbortController") {
 		t.Fatal("missing embedded address script")
 	}
