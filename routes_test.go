@@ -134,11 +134,15 @@ func TestLookupReportsMissingTableAndRecoversAfterMigration(t *testing.T) {
 }
 
 // Migrate without RefreshDatabase so that the cache tests issue real committed reads.
-func cachedApp(t *testing.T, ttl time.Duration) *laraveltest.Client {
+func cachedApp(t *testing.T, ttl time.Duration, defaultName string) *laraveltest.Client {
 	t.Helper()
 	cfg := laraveltest.Config()
 	cfg.Database.URL = "sqlite::memory:"
+	cfg.Database.Default = defaultName
 	cfg.Database.Connections = map[string]config.Connection{"tenant": {URL: "sqlite::memory:"}}
+	if defaultName != "" {
+		cfg.Database.Connections[defaultName] = config.Connection{URL: "sqlite::memory:"}
+	}
 	c := laraveltest.New(t, laravel.Options{
 		Config: cfg, Drivers: []db.Driver{sqlite.Driver},
 		Packages: []laravel.Package{address.New(func(cfg *address.Config) { cfg.CacheTTL = ttl })},
@@ -152,7 +156,13 @@ func cachedApp(t *testing.T, ttl time.Duration) *laraveltest.Client {
 }
 
 func TestCacheIsolationAndTransactions(t *testing.T) {
-	c := cachedApp(t, time.Hour)
+	t.Run("unnamed default", func(t *testing.T) { checkCacheIsolation(t, "") })
+	t.Run("named default", func(t *testing.T) { checkCacheIsolation(t, "primary") })
+}
+
+func checkCacheIsolation(t *testing.T, defaultName string) {
+	t.Helper()
+	c := cachedApp(t, time.Hour, defaultName)
 	ctx := c.Context()
 	tenant := db.Connection(ctx, "tenant")
 	s := address.From(ctx)
@@ -177,6 +187,10 @@ func TestCacheIsolationAndTransactions(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(ctx, "Original")
+	if defaultName != "" {
+		c.OnConnection(defaultName).AssertDatabaseCount("regions", 1)
+		check(db.Connection(ctx, defaultName), "Original")
+	}
 	check(tenant, "Tenant")
 	rollback := errors.New("rollback")
 	err := db.Transaction(ctx, func(tx context.Context) error {
@@ -226,7 +240,7 @@ func TestDefaultTTLInDatabaseCache(t *testing.T) {
 }
 
 func TestConcurrentLookups(t *testing.T) {
-	c := cachedApp(t, time.Hour)
+	c := cachedApp(t, time.Hour, "")
 	ctx := c.Context()
 	s := address.From(ctx)
 	err := db.Table("provinces").Insert(ctx, db.Values{

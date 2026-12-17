@@ -3,14 +3,14 @@
 [![CI](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml/badge.svg)](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/go.yajrabox.com/address.svg)](https://pkg.go.dev/go.yajrabox.com/address)
 
-A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-address/tree/c44c86a83b1a8dd03f4c5d2bf2af52de0380d8a1). Requires Go 1.27 and Laravel for Go v0.3.0.
+A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-address/tree/c44c86a83b1a8dd03f4c5d2bf2af52de0380d8a1). Requires Go 1.27 and Laravel for Go v0.4.0.
 
 ## Installation
 
-From an application using Laravel for Go v0.3.0, run
+Use Address v0.2.x with Laravel v0.4.x. Applications on Laravel v0.3.0 should keep `go.yajrabox.com/address@v0.1.0`.
 
 ```sh
-go get go.yajrabox.com/address@latest
+go get go.yajrabox.com/address@v0.2
 ```
 
 Add the import and package to the existing registration in `bootstrap/app.go`. Keep your existing driver, packages and middleware.
@@ -93,7 +93,7 @@ address.New(func(cfg *address.Config) {
 
 - `ADDRESS_PREFIX` controls the full path. Use `cfg.Web = false` for bare routes and supply suitable `cfg.Middleware` for the host's guard.
 - `cfg.Tables` maps regions, provinces, cities and barangays to the application's table names for migrations, seeding, lookups and resolution. For example, set `cfg.Tables.Cities = "ph_cities"`.
-- `ADDRESS_CACHE_TTL` accepts Go durations such as `24h` or `0` to disable caching. Laravel for Go requires a positive expiry, so populated lists default to 100 years to approximate PHP's permanent cache. Empty lookups, named connections and open transactions bypass storage. Clear the application cache when replacing an existing publication.
+- `ADDRESS_CACHE_TTL` accepts Go durations such as `24h` or `0` to disable caching. Laravel for Go requires a positive expiry, so populated lists default to 100 years to approximate PHP's permanent cache. The default database and its named alias share the cache. Empty lookups, other connections and open transactions bypass storage. Clear the application cache when replacing an existing publication.
 
 ## Model integration
 

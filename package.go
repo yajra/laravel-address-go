@@ -4,7 +4,6 @@ package address
 import (
 	"context"
 	"fmt"
-	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -73,7 +72,7 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		Prefix:     env.String("ADDRESS_PREFIX", "/api/address"),
 		Web:        true,
 		Middleware: []web.Middleware{auth.Authenticate{}},
-		// Laravel for Go v0.3 requires a positive duration even for reference data.
+		// Laravel for Go requires a positive duration even for reference data.
 		CacheTTL:        env.Value("ADDRESS_CACHE_TTL", 100*365*24*time.Hour, time.ParseDuration),
 		Tables:          migrations.DefaultTables(),
 		Migrations:      env.Bool("ADDRESS_MIGRATIONS", true),
@@ -121,7 +120,14 @@ func (p *Package) Register(app *laravel.Registrar) error {
 		seen[table] = true
 	}
 
-	s := &Service{cfg: cfg, namedConnections: slices.Collect(maps.Keys(app.Config().Database.Connections))}
+	s := &Service{cfg: cfg}
+	// Laravel shares the default pool with its DB_CONNECTION alias.
+	database := app.Config().Database
+	for name := range database.Connections {
+		if name != database.Default {
+			s.namedConnections = append(s.namedConnections, name)
+		}
+	}
 	app.Services(s)
 	if cfg.Web {
 		app.Web(s.routes)
