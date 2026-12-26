@@ -3,11 +3,11 @@
 [![CI](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml/badge.svg)](https://github.com/yajra/laravel-address-go/actions/workflows/ci.yml)
 [![Go Reference](https://pkg.go.dev/badge/go.yajrabox.com/address.svg)](https://pkg.go.dev/go.yajrabox.com/address)
 
-A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-address/tree/c44c86a83b1a8dd03f4c5d2bf2af52de0380d8a1). Requires Go 1.27 and Laravel for Go v0.4.0.
+A native Go port of [yajra/laravel-address](https://github.com/yajra/laravel-address/tree/c44c86a83b1a8dd03f4c5d2bf2af52de0380d8a1). Requires Go 1.27 and Laravel for Go v0.5.0.
 
 ## Installation
 
-Use Address v0.2.x with Laravel v0.4.x. Applications on Laravel v0.3.0 should keep `go.yajrabox.com/address@v0.1.0`.
+Use Address v0.2.x with Laravel v0.5.x. Applications on Laravel v0.3.0 should keep `go.yajrabox.com/address@v0.1.0`.
 
 ```sh
 go get go.yajrabox.com/address@v0.2
